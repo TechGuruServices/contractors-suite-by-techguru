@@ -2092,6 +2092,21 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
                     showToast('Login Failed: ' + e.message, 'error');
                 }
             },
+            async register(name, email, password) {
+                try {
+                    const res = await fetch(API_URL + '/api/auth/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, email, password })
+                    });
+                    const data = await res.json();
+                    if (data.error) throw new Error(data.error);
+                    showToast('Account created — your 14-day free trial has started');
+                    await auth.login(email, password);
+                } catch(e) {
+                    showToast('Sign-up failed: ' + e.message, 'error');
+                }
+            },
             logout() {
                 let brandCache = null;
                 try { brandCache = localStorage.getItem('tg_brand_logo'); } catch (e) {}
@@ -2141,7 +2156,7 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
         const router = {
             async navigate(view) {
                 const app = document.getElementById('app');
-                if (!token && view !== 'login') view = 'login';
+                if (!token && view !== 'login' && view !== 'register') view = 'login';
                 // Access gate: active subscription OR active trial; otherwise the paywall
                 const hasAccess = currentUser && (currentUser.subscribed === 1 || currentUser.trial_active === true);
                 if (token && currentUser && !hasAccess && view !== 'login' && view !== 'paywall') view = 'paywall';
@@ -2170,6 +2185,7 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
                                     <div style="font-size:2rem; margin-bottom:10px; color:var(--accent-brand)"><i class="fa-solid fa-lock"></i></div>
                                     <h3 style="margin-bottom:8px; font-size:1.15rem;">Subscription Required</h3>
                                     <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:18px; line-height:1.5">\${paywallText}</p>
+                                    <div style="margin-bottom:16px"><span style="font-size:1.9rem; font-weight:800; letter-spacing:-0.02em">$9.99</span><span style="color:var(--text-secondary); font-size:0.9rem"> /month</span><div style="color:var(--text-secondary); font-size:0.8rem; margin-top:2px">14-day free trial included · cancel anytime</div></div>
                                     \${SUBSCRIBE_URL
                                         ? \`<a href="\${SUBSCRIBE_URL}" target="_blank" rel="noopener" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-credit-card"></i> Subscribe Now</a>\`
                                         : \`<a href="https://book.techguruofficial.us/" target="_blank" rel="noopener" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-calendar-check"></i> Talk to us to subscribe</a>\`}
@@ -2208,8 +2224,53 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
                                             <i class="fa-solid fa-arrow-right-to-bracket"></i> Secure Log In
                                         </button>
                                     </form>
+                                    <div style="border-top:1px solid var(--border-subtle); margin-top:18px; padding-top:16px; text-align:center">
+                                        <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:10px">New to Contractor Pro?</p>
+                                        <button type="button" onclick="router.navigate('register')" class="btn btn-secondary btn-block"><i class="fa-solid fa-rocket"></i> Start your free 14-day trial</button>
+                                    </div>
                                 </div>
                                 <p class="login-footer"><i class="fa-solid fa-lock" style="margin-right:4px"></i> Start free for 14 days · Secured with PBKDF2-SHA256</p>
+                            </div>
+                        </div>
+                    \`;
+                    branding.applyCached();
+                    return;
+                }
+
+                // ── REGISTER VIEW (self-serve sign-up; the API grants the 14-day trial) ──
+                if (view === 'register') {
+                    app.innerHTML = \`
+                        <div class="login-wrapper">
+                            <div class="login-card">
+                                <div class="login-logo">
+                                    <div class="logo-icon"><i class="fa-solid fa-hard-hat"></i></div>
+                                    <h2>Contractor Pro Suite</h2>
+                                    <p class="login-brandline">by <span>TECHGURU Studio</span></p>
+                                    <p class="login-subtitle">Elevate CRM · Field Time Tracker · Review Dispatch</p>
+                                </div>
+                                <div class="card card-elevated">
+                                    <h3 style="margin-bottom:4px; font-size:1.05rem;">Start your free 14-day trial</h3>
+                                    <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:16px; line-height:1.5">Then $9.99/month. No card required to start — create your account and you're in.</p>
+                                    <form id="registerForm" onsubmit="event.preventDefault(); auth.register(document.getElementById('regName').value, document.getElementById('regEmail').value, document.getElementById('regPassword').value)">
+                                        <div class="input-group">
+                                            <label class="label">Your Name</label>
+                                            <input id="regName" type="text" required class="input" placeholder="Jane Contractor" autocomplete="name">
+                                        </div>
+                                        <div class="input-group">
+                                            <label class="label">Email Address</label>
+                                            <input id="regEmail" type="email" required class="input" placeholder="you@company.com" autocomplete="email">
+                                        </div>
+                                        <div class="input-group">
+                                            <label class="label">Password</label>
+                                            <input id="regPassword" type="password" required class="input" placeholder="••••••••" autocomplete="new-password">
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:8px">
+                                            <i class="fa-solid fa-rocket"></i> Create account — start free trial
+                                        </button>
+                                    </form>
+                                    <p style="text-align:center; margin-top:14px; font-size:0.82rem; color:var(--text-secondary)">Already have an account? <a href="#" onclick="event.preventDefault(); router.navigate('login')" style="color:var(--accent-brand); font-weight:600">Log in</a></p>
+                                </div>
+                                <p class="login-footer"><i class="fa-solid fa-lock" style="margin-right:4px"></i> Free for 14 days · Then $9.99/mo · Secured with PBKDF2-SHA256</p>
                             </div>
                         </div>
                     \`;
@@ -2553,6 +2614,18 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
                         showToast('Failed to load timesheet data', 'error');
                     }
 
+                    // Subscription status for the Billing card (from the login/me data on currentUser)
+                    const billing = (() => {
+                        if (currentUser.subscribed === 1) return { status: 'Active subscription', detail: 'Contractor Pro is active on this account.', showBtn: false };
+                        if (currentUser.trial_active === true && currentUser.trial_ends_at) {
+                            const iso = currentUser.trial_ends_at.includes('T') ? currentUser.trial_ends_at : currentUser.trial_ends_at.replace(' ', 'T') + 'Z';
+                            const days = Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000));
+                            const endStr = new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+                            return { status: 'Free trial active — ' + days + ' day' + (days === 1 ? '' : 's') + ' left', detail: 'Your trial ends ' + endStr + '. Subscribe now so your crew never loses access.', showBtn: true };
+                        }
+                        return { status: 'No active subscription', detail: 'Subscribe to unlock Contractor Pro for your crew.', showBtn: true };
+                    })();
+
                     app.innerHTML = \`
                         <div class="page-header">
                             <div>
@@ -2562,6 +2635,21 @@ function generateFrontendHTML(subscribeUrl, demoVideoUrl) {
                             <button onclick="docs.timesheetReport()" class="btn btn-primary">
                                 <i class="fa-solid fa-file-pdf"></i> Export PDF
                             </button>
+                        </div>
+
+                        <div class="card" style="margin-bottom:18px">
+                            <h3 style="margin-bottom:4px;font-size:1rem;"><i class="fa-solid fa-credit-card" style="color:var(--accent-brand);margin-right:8px"></i>Subscription &amp; Billing</h3>
+                            <p class="subtitle" style="margin-bottom:12px">Contractor Pro — $9.99/month after a 14-day free trial. Cancel anytime.</p>
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap">
+                                <div>
+                                    <div style="font-weight:700; font-size:0.95rem">\${billing.status}</div>
+                                    <div style="color:var(--text-secondary); font-size:0.82rem; margin-top:2px">\${billing.detail}</div>
+                                </div>
+                                <div><span style="font-size:1.5rem; font-weight:800">$9.99</span><span style="color:var(--text-secondary); font-size:0.85rem">/mo</span></div>
+                            </div>
+                            \${billing.showBtn ? (SUBSCRIBE_URL
+                                ? \`<a href="\${SUBSCRIBE_URL}" target="_blank" rel="noopener" class="btn btn-primary btn-block" style="margin-top:14px"><i class="fa-solid fa-credit-card"></i> Subscribe Now — $9.99/mo</a><p style="color:var(--text-muted); font-size:0.75rem; margin-top:8px; text-align:center">Secure checkout on Stripe. Use this account's email (\${currentUser.email}) so your subscription activates on the right account.</p>\`
+                                : \`<a href="https://book.techguruofficial.us/" target="_blank" rel="noopener" class="btn btn-primary btn-block" style="margin-top:14px"><i class="fa-solid fa-calendar-check"></i> Talk to us to subscribe</a>\`) : \`<p style="color:var(--text-secondary); font-size:0.8rem; margin-top:12px"><i class="fa-solid fa-circle-check" style="color:var(--accent-brand); margin-right:6px"></i>You're all set. To change or cancel, use the link in your Stripe receipt email.</p>\`}
                         </div>
 
                         <div class="card" style="margin-bottom:18px">
